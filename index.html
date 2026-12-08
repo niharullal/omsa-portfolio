@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nihar Ullal: Analytics Portfolio</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="site"><div class="wrap"><a href="index.html">Nihar Ullal</a>
+<nav><a href="index.html#data-engineering">Data engineering</a><a href="index.html#modeling">Modeling</a><a href="index.html#coursework">Coursework</a></nav></div></header>
+<main class="wrap">
+
+<h1>Nihar Ullal</h1>
+<p class="lede">Projects from the Online Master of Science in Analytics at Georgia Tech, 2023 to present. The first two are the ones where most of the work was getting data into shape: sourcing, cleaning, joining and serving it to models and dashboards.</p>
+
+<h2 id="data-engineering">Data engineering projects</h2>
+<div class="cards">
+<div class="card feature"><p class="kicker">CSE 6242 &middot; Fall 2024</p>
+<h3><a class="title" href="projects/food-spending.html">Exploring Trends in Food Spending</a></h3>
+<p>5.8M rows of grocery receipt data, prepared in Snowflake, R and Python, joined to postal geography and aggregated into extracts that feed forecasting, price elasticity and share-of-wallet views in one Tableau dashboard. <a href="https://public.tableau.com/views/CSE6242-Final/TrendsinFoodSpending">Live dashboard</a>.</p>
+<ul class="tags"><li>Snowflake</li><li>Python</li><li>R</li><li>Tableau</li><li>ARIMA</li></ul>
+<a class="more" href="projects/food-spending.html">Read the project</a></div>
+<div class="card feature"><p class="kicker">ISyE 6414 &middot; Fall 2026 &middot; In progress</p>
+<h3><a class="title" href="projects/nfl-yac.html">Moving the Chains: NFL Yards After Catch</a></h3>
+<p>A scripted, rebuildable R pipeline from 18,009 raw NFL plays to an 11,547-row modelling table with an audited cleaning funnel, leakage-safe category handling, and logistic and lasso models on top.</p>
+<ul class="tags"><li>R</li><li>tidyverse</li><li>glmnet</li><li>Logistic regression</li></ul>
+<a class="more" href="projects/nfl-yac.html">Read the project</a></div>
+</div>
+
+<h2 id="modeling">Modeling and analysis projects</h2>
+<div class="cards two">
+<div class="card"><p class="kicker">ISYE 7406 &middot; Spring 2025</p>
+<h3><a class="title" href="projects/fake-news.html">Fake News Detection</a></h3>
+<p>Text cleaning and feature pipeline over 72,134 articles; stacked ensemble at 96.1% accuracy. Code included.</p>
+<ul class="tags"><li>Python</li><li>spaCy</li><li>scikit-learn</li></ul></div>
+<div class="card"><p class="kicker">ISYE 6644 &middot; Summer 2024</p>
+<h3><a class="title" href="projects/options-simulation.html">Pricing European Options by Simulation</a></h3>
+<p>Monte Carlo and binomial pricing in Python, benchmarked against Black-Scholes. Code included.</p>
+<ul class="tags"><li>Python</li><li>Monte Carlo</li></ul></div>
+<div class="card"><p class="kicker">ISYE 6501 &middot; 2024</p>
+<h3><a class="title" href="projects/wwf-donor-analytics.html">Analytics Design for Donor Funding</a></h3>
+<p>A design case study chaining clustering, prediction and experimentation for a non-profit.</p>
+<ul class="tags"><li>Analytics design</li></ul></div>
+</div>
+
+<h2 id="coursework">Coursework</h2>
+<div class="tablewrap"><table>
+<tr><th>Term</th><th>Course</th><th>Project</th></tr>
+<tr><td>Fall 2023</td><td>CSE 6040 Computing for Data Analysis</td><td></td></tr>
+<tr><td>Spring 2024</td><td>MGT 8803 Business Fundamentals for Analytics</td><td></td></tr>
+<tr><td>Summer 2024</td><td>ISYE 6501 Introduction to Analytics Modeling</td><td><a href="projects/wwf-donor-analytics.html">Donor funding design</a></td></tr>
+<tr><td>Summer 2024</td><td>ISYE 6644 Simulation</td><td><a href="projects/options-simulation.html">Options simulation</a></td></tr>
+<tr><td>Fall 2024</td><td>CSE 6242 Data and Visual Analytics</td><td><a href="projects/food-spending.html">Food spending</a></td></tr>
+<tr><td>Spring 2025</td><td>ISYE 7406 Data Mining and Statistical Learning</td><td><a href="projects/fake-news.html">Fake news detection</a></td></tr>
+<tr><td>Summer 2025</td><td>CSE 8803 Applied Natural Language Processing</td><td></td></tr>
+<tr><td>Summer 2026</td><td>MGT 6203 Data Analytics in Business</td><td></td></tr>
+<tr><td>Fall 2026</td><td>ISyE 6414 Regression Analysis</td><td><a href="projects/nfl-yac.html">NFL yards after catch</a></td></tr>
+</table></div>
+
+</main>
+<footer><div class="wrap">Georgia Tech Online MS in Analytics project portfolio. Group projects are described at the team level; raw course data and graded assignment solutions are not published here.</div></footer>
+</body></html>

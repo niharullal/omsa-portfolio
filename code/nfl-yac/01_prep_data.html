@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>01_prep_data.R | Nihar Ullal</title>
+<link rel="stylesheet" href="../../style.css"></head>
+<body>
+<header class="site"><div class="wrap"><a href="../../index.html">Nihar Ullal</a>
+<nav><a href="../../index.html#data-engineering">Data engineering</a><a href="../../index.html#modeling">Modeling</a><a href="../../index.html#coursework">Coursework</a></nav></div></header>
+<main class="wrap">
+<p class="kicker">Source code</p><h1>01_prep_data.R</h1><p class="meta">Data prep script for <a href="../../projects/nfl-yac.html">Moving the Chains: NFL Yards After Catch</a>. 62 lines of R.</p><div class="codeblock"><div class="hl"><pre><span></span><span class="c1"># 01_prep_data.R</span>
+<span class="c1"># Builds the YAC analysis dataset used by every slide in Deliverable 1.</span>
+<span class="c1"># Input:  supplementary_data.csv (NFL Big Data Bowl 2026, Kaggle)</span>
+<span class="c1"># Output: data/yac_analysis.csv, data/cleaning_funnel.csv</span>
+
+
+<span class="nf">suppressPackageStartupMessages</span><span class="p">(</span><span class="nf">library</span><span class="p">(</span><span class="n">tidyverse</span><span class="p">))</span>
+
+<span class="n">raw</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">read_csv</span><span class="p">(</span><span class="s">&quot;supplementary_data.csv&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">show_col_types</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">)</span>
+
+<span class="c1"># Outcome -------------------------------------------------------------------</span>
+<span class="c1"># The file has no YAC column, so we build it as yards gained minus air yards.</span>
+<span class="c1"># pre_penalty_yards_gained is used because yards_gained folds in penalty</span>
+<span class="c1"># yardage (180 completions differ), which creates fake negative YAC.</span>
+<span class="c1"># Incompletions and interceptions record 0 yards gained, so YAC only exists</span>
+<span class="c1"># for completions.</span>
+<span class="n">plays</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">raw</span><span class="w"> </span><span class="o">|&gt;</span>
+<span class="w">  </span><span class="nf">mutate</span><span class="p">(</span>
+<span class="w">    </span><span class="n">yac</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pre_penalty_yards_gained</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">pass_length</span><span class="p">,</span>
+<span class="w">    </span><span class="c1"># Field position as yards from the end zone the offense is attacking.</span>
+<span class="w">    </span><span class="c1"># yardline_side is NA only at midfield (yardline_number == 50).</span>
+<span class="w">    </span><span class="n">yds_to_goal</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">if_else</span><span class="p">(</span><span class="n">yardline_side</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">possession_team</span><span class="p">,</span>
+<span class="w">                          </span><span class="m">100</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">yardline_number</span><span class="p">,</span><span class="w"> </span><span class="n">yardline_number</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">missing</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">50</span><span class="p">),</span>
+<span class="w">    </span><span class="n">score_diff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">if_else</span><span class="p">(</span><span class="n">possession_team</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">home_team_abbr</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">pre_snap_home_score</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">pre_snap_visitor_score</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">pre_snap_visitor_score</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">pre_snap_home_score</span><span class="p">),</span>
+<span class="w">    </span><span class="n">secs_left_qtr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">as.numeric</span><span class="p">(</span><span class="nf">substr</span><span class="p">(</span><span class="n">game_clock</span><span class="p">,</span><span class="w"> </span><span class="m">1</span><span class="p">,</span><span class="w"> </span><span class="m">2</span><span class="p">))</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="m">60</span><span class="w"> </span><span class="o">+</span>
+<span class="w">                    </span><span class="nf">as.numeric</span><span class="p">(</span><span class="nf">substr</span><span class="p">(</span><span class="n">game_clock</span><span class="p">,</span><span class="w"> </span><span class="m">4</span><span class="p">,</span><span class="w"> </span><span class="m">5</span><span class="p">)),</span>
+<span class="w">    </span><span class="n">depth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">cut</span><span class="p">(</span><span class="n">pass_length</span><span class="p">,</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="o">-</span><span class="kc">Inf</span><span class="p">,</span><span class="w"> </span><span class="m">0</span><span class="p">,</span><span class="w"> </span><span class="m">9</span><span class="p">,</span><span class="w"> </span><span class="m">19</span><span class="p">,</span><span class="w"> </span><span class="kc">Inf</span><span class="p">),</span>
+<span class="w">                </span><span class="n">labels</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="s">&quot;Behind/at LOS&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Short (1-9)&quot;</span><span class="p">,</span>
+<span class="w">                           </span><span class="s">&quot;Intermediate (10-19)&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Deep (20+)&quot;</span><span class="p">)),</span>
+<span class="w">    </span><span class="n">touchdown</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">str_detect</span><span class="p">(</span><span class="n">play_description</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;TOUCHDOWN&quot;</span><span class="p">)</span>
+<span class="w">  </span><span class="p">)</span>
+
+<span class="c1"># Population ----------------------------------------------------------------</span>
+<span class="n">predictors</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span>
+<span class="w">  </span><span class="s">&quot;down&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;yards_to_go&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;yds_to_goal&quot;</span><span class="p">,</span><span class="w">                          </span><span class="c1"># field situation</span>
+<span class="w">  </span><span class="s">&quot;offense_formation&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;receiver_alignment&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="s">&quot;route_of_targeted_receiver&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;play_action&quot;</span><span class="p">,</span><span class="w">                   </span><span class="c1"># offensive setup</span>
+<span class="w">  </span><span class="s">&quot;pass_location_type&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;dropback_type&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;dropback_distance&quot;</span><span class="p">,</span><span class="w">    </span><span class="c1"># passing</span>
+<span class="w">  </span><span class="s">&quot;defenders_in_the_box&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;team_coverage_man_zone&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="s">&quot;team_coverage_type&quot;</span><span class="p">,</span><span class="w">                                          </span><span class="c1"># defensive setup</span>
+<span class="w">  </span><span class="s">&quot;quarter&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;secs_left_qtr&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;score_diff&quot;</span><span class="p">,</span><span class="w">                      </span><span class="c1"># game situation</span>
+<span class="w">  </span><span class="s">&quot;pass_length&quot;</span><span class="w">                                                  </span><span class="c1"># air yards control</span>
+<span class="p">)</span>
+
+<span class="n">completions</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">plays</span><span class="w"> </span><span class="o">|&gt;</span><span class="w"> </span><span class="nf">filter</span><span class="p">(</span><span class="n">pass_result</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">&quot;C&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">play_nullified_by_penalty</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">&quot;N&quot;</span><span class="p">)</span>
+<span class="n">short_int</span><span class="w">   </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">completions</span><span class="w"> </span><span class="o">|&gt;</span><span class="w"> </span><span class="nf">filter</span><span class="p">(</span><span class="n">pass_length</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">20</span><span class="p">)</span>
+<span class="n">analysis</span><span class="w">    </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">short_int</span><span class="w"> </span><span class="o">|&gt;</span><span class="w"> </span><span class="nf">drop_na</span><span class="p">(</span><span class="nf">all_of</span><span class="p">(</span><span class="n">predictors</span><span class="p">))</span>
+
+<span class="n">funnel</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">tibble</span><span class="p">(</span>
+<span class="w">  </span><span class="n">step</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="s">&quot;All plays in supplementary file&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Completed passes&quot;</span><span class="p">,</span>
+<span class="w">           </span><span class="s">&quot;Air yards under 20 (short + intermediate)&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Complete cases on 17 predictors&quot;</span><span class="p">),</span>
+<span class="w">  </span><span class="n">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="nf">nrow</span><span class="p">(</span><span class="n">plays</span><span class="p">),</span><span class="w"> </span><span class="nf">nrow</span><span class="p">(</span><span class="n">completions</span><span class="p">),</span><span class="w"> </span><span class="nf">nrow</span><span class="p">(</span><span class="n">short_int</span><span class="p">),</span><span class="w"> </span><span class="nf">nrow</span><span class="p">(</span><span class="n">analysis</span><span class="p">))</span>
+<span class="p">)</span>
+<span class="nf">print</span><span class="p">(</span><span class="n">funnel</span><span class="p">)</span>
+<span class="nf">cat</span><span class="p">(</span><span class="s">&quot;Predictors:&quot;</span><span class="p">,</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="n">predictors</span><span class="p">),</span><span class="w"> </span><span class="s">&quot;\n&quot;</span><span class="p">)</span>
+
+<span class="nf">dir.create</span><span class="p">(</span><span class="s">&quot;data&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">showWarnings</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">)</span>
+<span class="nf">write_csv</span><span class="p">(</span><span class="n">analysis</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;data/yac_analysis.csv&quot;</span><span class="p">)</span>
+<span class="nf">write_csv</span><span class="p">(</span><span class="n">funnel</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;data/cleaning_funnel.csv&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+</main>
+<footer><div class="wrap">Georgia Tech Online MS in Analytics project portfolio. Group projects are described at the team level; raw course data and graded assignment solutions are not published here.</div></footer>
+</body></html>

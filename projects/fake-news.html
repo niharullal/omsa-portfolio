@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fake News Detection | Nihar Ullal</title>
+<link rel="stylesheet" href="../style.css"></head>
+<body>
+<header class="site"><div class="wrap"><a href="../index.html">Nihar Ullal</a>
+<nav><a href="../index.html#data-engineering">Data engineering</a><a href="../index.html#modeling">Modeling</a><a href="../index.html#coursework">Coursework</a></nav></div></header>
+<main class="wrap">
+
+<p class="kicker">Modeling &middot; ISYE 7406 Data Mining and Statistical Learning &middot; Spring 2025</p>
+<h1>Fake News or Real News: Text Classification on 72,000 Articles</h1>
+<p class="lede">A text preprocessing and feature pipeline feeding four tiers of classifiers, ending in a stacked ensemble with 96.1% accuracy under repeated cross-validation.</p>
+<p class="meta">Team of four.</p>
+<ul class="tags"><li>Python</li><li>spaCy</li><li>scikit-learn</li><li>TF-IDF</li><li>VADER and TextBlob sentiment</li><li>Stacking ensemble</li></ul>
+<p class="btns"><a href="../code/fake-news/fake_news_detection.html">Read the full notebook</a><a href="../files/fake-news/final-report.pdf">Final report (PDF)</a><a href="../files/fake-news/presentation.pdf">Slides (PDF)</a></p>
+<div class="stats"><div class="stat"><b>72,134</b><span>articles in the WELFake dataset</span></div><div class="stat"><b>96.1%</b><span>accuracy, stacked ensemble</span></div><div class="stat"><b>0.993</b><span>AUC-ROC, stacked ensemble</span></div><div class="stat"><b>10</b><span>Monte Carlo splits per model</span></div></div>
+<h2>The problem</h2>
+<p>Can the language of an article tell real news from fabricated news, and which inputs matter most? The WELFake dataset from Kaggle combines four public news datasets and is close to balanced: 51.4% real and 48.6% fake.</p>
+<p class="meta">Code excerpts on this page are trimmed and commented for reading. The notebook holds the code as submitted.</p>
+<h2>Step 1: clean the text</h2>
+<p>Lowercase, lemmatize and strip stop words, punctuation and digits with spaCy. This is the slow step, so it runs once and the cleaned table is saved for everything downstream.</p>
+<div class="codeblock"><div class="codecap">Batch text cleaning with spaCy</div><div class="hl"><pre><span></span><span class="n">nlp</span> <span class="o">=</span> <span class="n">spacy</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s1">&#39;en_core_web_sm&#39;</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">process_dataframe</span><span class="p">(</span><span class="n">df</span><span class="p">):</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="n">df</span><span class="p">[</span><span class="s1">&#39;text&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s1">&#39;text&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="c1"># Lemmatize, dropping stop words, punctuation and digits, in batches over two processes</span>
+    <span class="n">df</span><span class="p">[</span><span class="s2">&quot;clean_text&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">&quot; &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">token</span><span class="o">.</span><span class="n">lemma_</span> <span class="k">for</span> <span class="n">token</span> <span class="ow">in</span> <span class="n">doc</span>
+                  <span class="k">if</span> <span class="ow">not</span> <span class="n">token</span><span class="o">.</span><span class="n">is_stop</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">token</span><span class="o">.</span><span class="n">is_punct</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">token</span><span class="o">.</span><span class="n">is_digit</span><span class="p">])</span>
+        <span class="k">for</span> <span class="n">doc</span> <span class="ow">in</span> <span class="n">nlp</span><span class="o">.</span><span class="n">pipe</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">&#39;text&#39;</span><span class="p">],</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">n_process</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="n">df</span>
+
+<span class="c1"># Runs overnight on 72K articles, so the result is saved once and reloaded afterwards</span>
+<span class="n">cleaned_df</span> <span class="o">=</span> <span class="n">process_dataframe</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
+</pre></div>
+</div>
+<h2>Step 2: engineer style features</h2>
+<p>Seven hand-built features capture how an article is written, separately from what it says: title and body length, fully capitalised title words, exclamation and question marks in the title, and sentiment for title and body.</p>
+<div class="codeblock"><div class="codecap">Sentiment scoring and the engineered feature set</div><div class="hl"><pre><span></span><span class="n">analyzer</span> <span class="o">=</span> <span class="n">SentimentIntensityAnalyzer</span><span class="p">()</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">vader_sentiment</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>        <span class="c1"># short text: headlines</span>
+    <span class="k">return</span> <span class="n">analyzer</span><span class="o">.</span><span class="n">polarity_scores</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">))[</span><span class="s1">&#39;compound&#39;</span><span class="p">]</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">textblob_sentiment</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>     <span class="c1"># long text: article body</span>
+    <span class="k">return</span> <span class="n">TextBlob</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">))</span><span class="o">.</span><span class="n">sentiment</span><span class="o">.</span><span class="n">polarity</span>
+
+<span class="n">cleaned_df</span><span class="p">[</span><span class="s2">&quot;title_sentiment_vader&quot;</span><span class="p">]</span>   <span class="o">=</span> <span class="n">cleaned_df</span><span class="p">[</span><span class="s2">&quot;title&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">vader_sentiment</span><span class="p">)</span>
+<span class="n">cleaned_df</span><span class="p">[</span><span class="s2">&quot;text_sentiment_textblob&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">cleaned_df</span><span class="p">[</span><span class="s2">&quot;clean_text&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">textblob_sentiment</span><span class="p">)</span>
+
+<span class="n">predictors</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;title_word_count&quot;</span><span class="p">,</span> <span class="s2">&quot;text_word_count&quot;</span><span class="p">,</span> <span class="s2">&quot;title_all_caps_count&quot;</span><span class="p">,</span>
+              <span class="s2">&quot;has_exclamation&quot;</span><span class="p">,</span> <span class="s2">&quot;has_question&quot;</span><span class="p">,</span>
+              <span class="s2">&quot;title_sentiment_vader&quot;</span><span class="p">,</span> <span class="s2">&quot;text_sentiment_textblob&quot;</span><span class="p">]</span>
+</pre></div>
+</div>
+<figure><a href="../assets/fn_title_sentiment.png"><img src="../assets/fn_title_sentiment.png" alt="Title sentiment by label (0 = fake, 1 = real): fake headlines skew negative."></a><figcaption>Title sentiment by label (0 = fake, 1 = real): fake headlines skew negative. Click to open full size.</figcaption></figure>
+<h2>Step 3: model in four tiers</h2>
+<p>Each tier adds information, so the comparison shows what each input is worth. Every model is scored with Monte Carlo cross-validation: 10 random 80/20 splits, averaged.</p>
+<div class="tablewrap"><table>
+<tr><th>Tier</th><th>Inputs</th><th>Best model</th><th>Accuracy</th><th>AUC-ROC</th></tr>
+<tr><td>1</td><td>Engineered style features only</td><td>LDA</td><td>74.1%</td><td>0.78</td></tr>
+<tr><td>2</td><td>TF-IDF (1,000 terms) plus style features</td><td>Logistic regression</td><td>95.5%</td><td>0.991</td></tr>
+<tr><td>3</td><td>TF-IDF (1,000 terms) only</td><td>Logistic regression</td><td>94.2%</td><td>0.986</td></tr>
+<tr><td>4</td><td>TF-IDF (5,000 terms), stacked ensemble</td><td>Logistic regression plus Naive Bayes, logistic meta-model</td><td>96.1%</td><td>0.993</td></tr>
+</table></div>
+<p>Within each tier we compared logistic regression, LDA, QDA and Naive Bayes. Logistic regression and LDA led throughout; QDA and Naive Bayes trailed by 8 to 12 points once TF-IDF features were included.</p>
+<figure><a href="../assets/fn_roc_type2.png"><img src="../assets/fn_roc_type2.png" alt="Tier 2 ROC curves across the Monte Carlo splits: TF-IDF plus style features."></a><figcaption>Tier 2 ROC curves across the Monte Carlo splits: TF-IDF plus style features. Click to open full size.</figcaption></figure>
+<h2>Step 4: stack the best performers</h2>
+<div class="codeblock"><div class="codecap">Stacked ensemble with TF-IDF inside the cross-validation pipeline</div><div class="hl"><pre><span></span><span class="n">base_learners</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span><span class="s1">&#39;lr&#39;</span><span class="p">,</span> <span class="n">LogisticRegression</span><span class="p">(</span><span class="n">max_iter</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="s2">&quot;saga&quot;</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s1">&#39;nb&#39;</span><span class="p">,</span> <span class="n">MultinomialNB</span><span class="p">()),</span>   <span class="c1"># suits count-like TF-IDF input better than GaussianNB</span>
+<span class="p">]</span>
+<span class="n">meta_model</span> <span class="o">=</span> <span class="n">LogisticRegression</span><span class="p">(</span><span class="n">max_iter</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="s2">&quot;saga&quot;</span><span class="p">)</span>
+
+<span class="n">stack_clf</span> <span class="o">=</span> <span class="n">StackingClassifier</span><span class="p">(</span><span class="n">estimators</span><span class="o">=</span><span class="n">base_learners</span><span class="p">,</span>
+                               <span class="n">final_estimator</span><span class="o">=</span><span class="n">meta_model</span><span class="p">,</span> <span class="n">passthrough</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="c1"># Vectoriser inside the pipeline, so TF-IDF is refit on each training split (no leakage)</span>
+<span class="n">pipe</span> <span class="o">=</span> <span class="n">make_pipeline</span><span class="p">(</span><span class="n">TfidfVectorizer</span><span class="p">(</span><span class="n">max_features</span><span class="o">=</span><span class="mi">5000</span><span class="p">),</span> <span class="n">stack_clf</span><span class="p">)</span>
+
+<span class="n">monte_carlo_cv</span> <span class="o">=</span> <span class="n">ShuffleSplit</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">test_size</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+<span class="n">cv_results</span> <span class="o">=</span> <span class="n">cross_validate</span><span class="p">(</span><span class="n">pipe</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">cv</span><span class="o">=</span><span class="n">monte_carlo_cv</span><span class="p">,</span>
+                            <span class="n">scoring</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;accuracy&#39;</span><span class="p">,</span> <span class="s1">&#39;precision&#39;</span><span class="p">,</span> <span class="s1">&#39;recall&#39;</span><span class="p">,</span> <span class="s1">&#39;f1&#39;</span><span class="p">,</span> <span class="s1">&#39;roc_auc&#39;</span><span class="p">],</span>
+                            <span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+<figure><a href="../assets/fn_roc_stacking.png"><img src="../assets/fn_roc_stacking.png" alt="ROC curve for the stacked ensemble, averaged over the Monte Carlo splits."></a><figcaption>ROC curve for the stacked ensemble, averaged over the Monte Carlo splits. Click to open full size.</figcaption></figure>
+<p>The stacked model averaged 96.1% accuracy, 96.3% precision, 95.7% recall and 0.993 AUC-ROC.</p>
+<h2>What we learned</h2>
+<p>Style features alone get to about 74%, so how an article is written carries real signal, but word content does most of the work. Adding style features to TF-IDF improved logistic regression from 94.2% to 95.5%, and stacking added a further half point.</p>
+<h2>Limits</h2>
+<p>The dataset is balanced and drawn from a handful of sources; real feeds are neither, so performance outside this dataset is untested.</p>
+<h2>Project files</h2><ul class="files"><li><a href="../files/fake-news/fake_news_detection.ipynb">Analysis notebook (Python) (download)</a> &middot; <a href="../code/fake-news/fake_news_detection.html">read in browser</a><span>All 45 cells with outputs: cleaning, EDA, feature engineering, the four model tiers and evaluation.</span></li><li><a href="../files/fake-news/final-report.pdf">Final report (PDF)</a><span>Full write-up with methodology, results tables and appendix figures.</span></li><li><a href="../files/fake-news/presentation.pdf">Presentation slides (PDF)</a><span>The slides from the recorded project presentation.</span></li></ul>
+
+</main>
+<footer><div class="wrap">Georgia Tech Online MS in Analytics project portfolio. Group projects are described at the team level; raw course data and graded assignment solutions are not published here.</div></footer>
+</body></html>

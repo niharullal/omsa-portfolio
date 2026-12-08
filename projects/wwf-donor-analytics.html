@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analytics Design for Donor Funding | Nihar Ullal</title>
+<link rel="stylesheet" href="../style.css"></head>
+<body>
+<header class="site"><div class="wrap"><a href="../index.html">Nihar Ullal</a>
+<nav><a href="../index.html#data-engineering">Data engineering</a><a href="../index.html#modeling">Modeling</a><a href="../index.html#coursework">Coursework</a></nav></div></header>
+<main class="wrap">
+
+<p class="kicker">Analytics design &middot; ISYE 6501 Introduction to Analytics Modeling &middot; 2024</p>
+<h1>Designing an Analytics Pipeline for Donor Funding</h1>
+<p class="lede">A design case study: how a conservation non-profit such as the World Wildlife Fund could chain three models to raise donor funding, and what data each one needs.</p>
+<p class="meta">Individual project. A written design, with no implementation or data.</p>
+<ul class="tags"><li>Clustering</li><li>Regression</li><li>A/B testing</li><li>Factorial design</li><li>Model refresh planning</li></ul>
+<h2>The design</h2>
+<ol class="pipe"><li><b>Segment donors</b><br>k-means clustering on donation frequency, recency, amount, demographics and channel engagement, giving segments such as high-value supporters, occasional contributors and event enthusiasts. Inputs: donor transaction records plus survey and donation-form responses.</li><li><b>Predict donations</b><br>A regression model for expected donation amount, taking the segment from step one as an input alongside location, donation history and payment method. Each model's output is the next model's feature.</li><li><b>Test the messaging</b><br>A/B tests and factorial designs per segment across channel, tone and campaign theme, measured on conversion rates, balancing trying new variants against using the ones that already work.</li></ol>
+<h2>Data and refresh</h2>
+<p>The essay specifies where each input comes from and how often to rebuild: a six-month refresh by default, since donor behaviour changes slowly, with predictor monitoring to trigger earlier refreshes during fast-moving periods.</p>
+
+</main>
+<footer><div class="wrap">Georgia Tech Online MS in Analytics project portfolio. Group projects are described at the team level; raw course data and graded assignment solutions are not published here.</div></footer>
+</body></html>
