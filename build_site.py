@@ -353,6 +353,7 @@ P["wwf-donor-analytics"] = ("Analytics Design for Donor Funding", f"""
 index = f"""
 <h1>Nihar Ullal</h1>
 <p class="lede">Projects from the Online Master of Science in Analytics at Georgia Tech, 2023 to present. The first two are the ones where most of the work was getting data into shape: sourcing, cleaning, joining and serving it to models and dashboards.</p>
+{btns(("LinkedIn", "https://www.linkedin.com/in/nihar-ullal-b2023b86/"), ("Resume (PDF)", "files/Nihar_Ullal_Resume.pdf"))}
 
 <h2 id="data-engineering">Data engineering projects</h2>
 <div class="cards">
